@@ -1,0 +1,35 @@
+name: Daily Morning Briefing Update
+
+on:
+  schedule:
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4 feedparser
+
+      - name: Fetch and save news
+        run: python scripts/fetch_news.py
+
+      - name: Commit and push updated briefing
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add data/briefing.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update morning briefing $(date +'%Y-%m-%d')"
+          git push
