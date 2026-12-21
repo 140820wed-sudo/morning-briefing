@@ -111,4 +111,181 @@
       color: inherit;
       padding: 15px 4px;
       border-bottom: 1px solid var(--border);
-      transition: background
+      transition: background 0.15s;
+    }
+    .article-card:active {
+      background: #F1EDE4;
+    }
+    .article-card.matched {
+      background: #F5EFE2;
+      padding-left: 10px;
+      padding-right: 10px;
+      border-left: 3px solid var(--accent);
+    }
+    .press-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .badge-match {
+      background: var(--accent);
+      color: #fff;
+      padding: 1px 5px;
+      font-size: 10px;
+    }
+    .article-title {
+      font-family: 'Noto Serif KR', serif;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.4;
+      margin: 0 0 6px;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+    .article-summary {
+      font-size: 13.5px;
+      color: var(--sub-ink);
+      margin: 0;
+      line-height: 1.55;
+      word-break: keep-all;
+    }
+    mark {
+      background: var(--highlight);
+      color: var(--ink);
+      padding: 0 2px;
+    }
+    .status-box {
+      text-align: center;
+      padding: 40px 16px;
+      color: var(--sub-ink);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="paper-meta">
+        <span>제1호 · 조간 브리핑</span>
+        <span id="updatedAt">업데이트 확인 중...</span>
+      </div>
+      <h1>아침 브리핑 조간</h1>
+      <div class="subtitle">매일 오전 8시 자동 발행 · 사회 · IT · 경제 · 스포츠</div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-cat="society">사회</button>
+      <button class="tab-btn" data-cat="it">IT</button>
+      <button class="tab-btn" data-cat="economy">경제</button>
+      <button class="tab-btn" data-cat="sports">스포츠</button>
+    </nav>
+
+    <div class="toolbar">
+      <input type="text" id="keywordInput" class="keyword-input" placeholder="관심 키워드 강조 (예: 반도체, AI, 금리)" />
+      <button id="clearBtn" class="clear-btn">초기화</button>
+    </div>
+
+    <main id="articleList" class="article-list">
+      <div class="status-box">오늘의 브리핑을 불러오는 중입니다...</div>
+    </main>
+  </div>
+
+  <script>
+    let briefingData = null;
+    let currentCategory = 'society';
+    let keyword = localStorage.getItem('briefing_keyword') || '';
+
+    const keywordInput = document.getElementById('keywordInput');
+    const clearBtn = document.getElementById('clearBtn');
+    const articleList = document.getElementById('articleList');
+    const updatedAtEl = document.getElementById('updatedAt');
+
+    keywordInput.value = keyword;
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function highlightText(text, kw) {
+      const safe = escapeHtml(text);
+      if (!kw.trim()) return safe;
+      const escapedKw = kw.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return safe.replace(new RegExp(`(${escapedKw})`, 'gi'), '<mark>$1</mark>');
+    }
+
+    function renderArticles() {
+      if (!briefingData || !briefingData.categories) return;
+      let items = [...(briefingData.categories[currentCategory] || [])];
+      const kw = keyword.trim().toLowerCase();
+
+      if (kw) {
+        items.sort((a, b) => {
+          const aMatch = (a.title + ' ' + a.summary).toLowerCase().includes(kw) ? 1 : 0;
+          const bMatch = (b.title + ' ' + b.summary).toLowerCase().includes(kw) ? 1 : 0;
+          return bMatch - aMatch;
+        });
+      }
+
+      if (items.length === 0) {
+        articleList.innerHTML = '<div class="status-box">표시할 기사가 없습니다.</div>';
+        return;
+      }
+
+      articleList.innerHTML = items.map(item => {
+        const isMatch = kw && (item.title + ' ' + item.summary).toLowerCase().includes(kw);
+        return `
+          <a class="article-card ${isMatch ? 'matched' : ''}" href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer">
+            <div class="press-row">
+              <span>${escapeHtml(item.press || '주요뉴스')}</span>
+              ${isMatch ? '<span class="badge-match">관심 키워드</span>' : ''}
+            </div>
+            <h2 class="article-title">${highlightText(item.title, keyword)}</h2>
+            <p class="article-summary">${highlightText(item.summary, keyword)}</p>
+          </a>
+        `;
+      }).join('');
+    }
+
+    async function loadBriefing() {
+      try {
+        const res = await fetch('./data/briefing.json?t=' + Date.now());
+        if (!res.ok) throw new Error('JSON not ready');
+        briefingData = await res.json();
+        updatedAtEl.textContent = briefingData.updated_at || '오전 8시 기준';
+        renderArticles();
+      } catch (e) {
+        updatedAtEl.textContent = '첫 발행 대기 중';
+        articleList.innerHTML = '<div class="status-box">아직 첫 브리핑 데이터가 생성되지 않았습니다.<br>GitHub Actions 탭에서 워크플로우를 한 번 실행해 주세요.</div>';
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentCategory = btn.dataset.cat;
+        renderArticles();
+      });
+    });
+
+    keywordInput.addEventListener('input', e => {
+      keyword = e.target.value;
+      localStorage.setItem('briefing_keyword', keyword);
+      renderArticles();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      keyword = '';
+      keywordInput.value = '';
+      localStorage.removeItem('briefing_keyword');
+      renderArticles();
+    });
+
+    loadBriefing();
+  </script>
+</body>
+</html>
