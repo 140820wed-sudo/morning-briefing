@@ -49,7 +49,7 @@ def clean_text(text: str, max_len: int = 135) -> str:
         return text[:max_len].rstrip() + "..."
     return text
 
-def fetch_rss_balanced(source_list, limit=10):
+def fetch_rss_balanced(source_list, limit=15):
     buckets = []
     seen_titles = set()
     for press, url in source_list:
@@ -90,7 +90,7 @@ def fetch_rss_balanced(source_list, limit=10):
         idx += 1
     return items
 
-def fetch_naver_section(url, fallback_key, limit=10):
+def fetch_naver_section(url, fallback_key, limit=15):
     items = []
     seen_titles = set()
     press_count = {}
@@ -106,7 +106,7 @@ def fetch_naver_section(url, fallback_key, limit=10):
             if not title_el or not link_el:
                 continue
             press = clean_text(press_el.get_text() if press_el else "네이버뉴스", max_len=20)
-            if press_count.get(press, 0) >= 2:
+            if press_count.get(press, 0) >= 3:
                 continue
             title = clean_text(title_el.get_text(), max_len=80)
             if title in seen_titles:
@@ -133,10 +133,10 @@ def main():
     data = {
         "updated_at": now_kst.strftime("%Y년 %m월 %d일 %H:%M 기준"),
         "categories": {
-            "society": fetch_naver_section(NAVER_SECTIONS["society"], "society", limit=10),
-            "it": fetch_naver_section(NAVER_SECTIONS["it"], "it", limit=10),
-            "economy": fetch_naver_section(NAVER_SECTIONS["economy"], "economy", limit=10),
-            "sports": fetch_rss_balanced(RSS_FALLBACKS["sports"], limit=10),
+            "society": fetch_naver_section(NAVER_SECTIONS["society"], "society", limit=15),
+            "it": fetch_naver_section(NAVER_SECTIONS["it"], "it", limit=15),
+            "economy": fetch_naver_section(NAVER_SECTIONS["economy"], "economy", limit=15),
+            "sports": fetch_rss_balanced(RSS_FALLBACKS["sports"], limit=15),
         }
     }
     os.makedirs("data", exist_ok=True)
