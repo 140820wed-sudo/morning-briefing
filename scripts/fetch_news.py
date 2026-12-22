@@ -75,7 +75,6 @@ def fetch_rss_balanced(source_list, limit=10):
         if bucket:
             buckets.append(bucket)
 
-    # 언론사별로 1건씩 번갈아 담기 (한 곳에 쏠리지 않도록)
     items = []
     idx = 0
     while len(items) < limit:
@@ -107,7 +106,6 @@ def fetch_naver_section(url, fallback_key, limit=10):
             if not title_el or not link_el:
                 continue
             press = clean_text(press_el.get_text() if press_el else "네이버뉴스", max_len=20)
-            # 같은 언론사 기사는 섹션당 최대 2건까지만 담아 다양하게 유지
             if press_count.get(press, 0) >= 2:
                 continue
             title = clean_text(title_el.get_text(), max_len=80)
@@ -143,4 +141,7 @@ def main():
     }
     os.makedirs("data", exist_ok=True)
     with open("data/briefing.json", "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+if __name__ == "__main__":
+    main()
