@@ -33,6 +33,10 @@ RSS_FALLBACKS = {
     "sports": [
         ("SBS스포츠", "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=09&plink=RSSREADER"),
         ("연합뉴스", "https://www.yna.co.kr/rss/sports.xml"),
+        ("한국경제", "https://www.hankyung.com/feed/sports"),
+        ("매일경제", "https://www.mk.co.kr/rss/71000001/"),
+        ("조선일보", "https://www.chosun.com/arc/outboundfeeds/rss/category/sports/?outputType=xml"),
+        ("동아일보", "https://rss.donga.com/sports.xml"),
     ],
 }
 
@@ -139,7 +143,4 @@ def main():
     }
     os.makedirs("data", exist_ok=True)
     with open("data/briefing.json", "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-if __name__ == "__main__":
-    main()
+        json.dump(data, f, ensure_ascii=False, indent=2
