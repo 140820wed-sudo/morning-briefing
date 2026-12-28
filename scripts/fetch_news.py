@@ -28,6 +28,8 @@ RSS_FALLBACKS = {
     ],
     "it": [
         ("지디넷코리아", "https://zdnet.co.kr/news/rss.xml"),
+        ("블로터", "https://www.bloter.net/feed"),
+        ("전자신문", "https://rss.etnews.com/Section901.xml"),
         ("연합뉴스 IT", "https://www.yna.co.kr/rss/it.xml"),
     ],
     "sports": [
@@ -40,6 +42,8 @@ RSS_FALLBACKS = {
     ],
 }
 
+AI_KEYWORDS = ("ai", "gpt", "llm", "인공지능", "생성형", "챗봇", "제미나이", "클로드", "오픈ai")
+
 def clean_text(text: str, max_len: int = 135) -> str:
     if not text:
         return "기사 본문에서 핵심 내용을 확인하실 수 있습니다."
@@ -49,9 +53,25 @@ def clean_text(text: str, max_len: int = 135) -> str:
         return text[:max_len].rstrip() + "..."
     return text
 
-def fetch_rss_balanced(source_list, limit=15):
+def is_ai_article(title: str, summary: str) -> bool:
+    combined = (title + " " + summary).lower()
+    return any(kw in combined for kw in AI_KEYWORDS)
+
+def get_next_issue_no() -> int:
+    path = "data/briefing.json"
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                prev = json.load(f)
+            return int(prev.get("issue_no", 1)) + 1
+        except Exception:
+            pass
+    return 1
+
+def fetch_rss_balanced(source_list, limit=15, is_it=False):
     buckets = []
     seen_titles = set()
+    ai_count = 0
     for press, url in source_list:
         bucket = []
         try:
@@ -60,8 +80,12 @@ def fetch_rss_balanced(source_list, limit=15):
                 title = clean_text(entry.get("title", ""), max_len=80)
                 if not title or title in seen_titles:
                     continue
-                seen_titles.add(title)
                 summary = clean_text(entry.get("summary", entry.get("description", "")))
+                if is_it and is_ai_article(title, summary):
+                    if ai_count >= 4:
+                        continue
+                    ai_count += 1
+                seen_titles.add(title)
                 bucket.append({
                     "title": title,
                     "summary": summary,
@@ -90,10 +114,11 @@ def fetch_rss_balanced(source_list, limit=15):
         idx += 1
     return items
 
-def fetch_naver_section(url, fallback_key, limit=15):
+def fetch_naver_section(url, fallback_key, limit=15, is_it=False):
     items = []
     seen_titles = set()
     press_count = {}
+    ai_count = 0
     try:
         res = requests.get(url, headers=HEADERS, timeout=10)
         res.raise_for_status()
@@ -111,11 +136,16 @@ def fetch_naver_section(url, fallback_key, limit=15):
             title = clean_text(title_el.get_text(), max_len=80)
             if title in seen_titles:
                 continue
+            summary = clean_text(desc_el.get_text() if desc_el else "")
+            if is_it and is_ai_article(title, summary):
+                if ai_count >= 4:
+                    continue
+                ai_count += 1
             seen_titles.add(title)
             press_count[press] = press_count.get(press, 0) + 1
             items.append({
                 "title": title,
-                "summary": clean_text(desc_el.get_text() if desc_el else ""),
+                "summary": summary,
                 "link": link_el.get("href", ""),
                 "press": press,
             })
@@ -125,16 +155,20 @@ def fetch_naver_section(url, fallback_key, limit=15):
         pass
 
     if len(items) < 4:
-        return fetch_rss_balanced(RSS_FALLBACKS[fallback_key], limit=limit)
+        return fetch_rss_balanced(RSS_FALLBACKS[fallback_key], limit=limit, is_it=is_it)
     return items
 
 def main():
     now_kst = datetime.now(KST)
+    issue_no = get_next_issue_no()
+    edition = "조간 브리핑" if now_kst.hour < 12 else "오후 브리핑"
     data = {
+        "issue_no": issue_no,
+        "edition": edition,
         "updated_at": now_kst.strftime("%Y년 %m월 %d일 %H:%M 기준"),
         "categories": {
             "society": fetch_naver_section(NAVER_SECTIONS["society"], "society", limit=15),
-            "it": fetch_naver_section(NAVER_SECTIONS["it"], "it", limit=15),
+            "it": fetch_naver_section(NAVER_SECTIONS["it"], "it", limit=15, is_it=True),
             "economy": fetch_naver_section(NAVER_SECTIONS["economy"], "economy", limit=15),
             "sports": fetch_rss_balanced(RSS_FALLBACKS["sports"], limit=15),
         }
