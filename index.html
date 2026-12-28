@@ -170,11 +170,11 @@
   <div class="container">
     <header>
       <div class="paper-meta">
-        <span>제1호 · 조간 브리핑</span>
+        <span id="issueInfo">제1호 · 조간 브리핑</span>
         <span id="updatedAt">업데이트 확인 중...</span>
       </div>
       <h1>아침 브리핑 조간</h1>
-      <div class="subtitle">매일 오전 8시 자동 발행 · 사회 · IT · 경제 · 스포츠</div>
+      <div class="subtitle">매일 오전 7시 · 오후 2시 발행 · 사회 · IT · 경제 · 스포츠</div>
     </header>
 
     <nav class="tabs">
@@ -203,6 +203,7 @@
     const clearBtn = document.getElementById('clearBtn');
     const articleList = document.getElementById('articleList');
     const updatedAtEl = document.getElementById('updatedAt');
+    const issueInfoEl = document.getElementById('issueInfo');
 
     keywordInput.value = keyword;
 
@@ -255,7 +256,10 @@
         const res = await fetch('./data/briefing.json?t=' + Date.now());
         if (!res.ok) throw new Error('JSON not ready');
         briefingData = await res.json();
-        updatedAtEl.textContent = briefingData.updated_at || '오전 8시 기준';
+        const issueNo = briefingData.issue_no || 1;
+        const edition = briefingData.edition || '조간 브리핑';
+        issueInfoEl.textContent = `제${issueNo}호 · ${edition}`;
+        updatedAtEl.textContent = briefingData.updated_at || '오전 7시 기준';
         renderArticles();
       } catch (e) {
         updatedAtEl.textContent = '첫 발행 대기 중';
